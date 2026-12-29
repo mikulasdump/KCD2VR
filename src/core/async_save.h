@@ -23,9 +23,9 @@ public:
     // save(generation) performs one full write and returns success.
     template<class Spawn, class Save>
     Requested Request(Spawn&& spawn, Save save) {
-        requested_.fetch_add(1, std::memory_order_acq_rel);
+        requested_.fetch_add(1, std::memory_order_seq_cst);
         bool expected = false;
-        if (!running_.compare_exchange_strong(expected, true, std::memory_order_acq_rel))
+        if (!running_.compare_exchange_strong(expected, true, std::memory_order_seq_cst))
             return Requested::Coalesced; // the running writer will pick this request up
         if (!closed_.load(std::memory_order_acquire)) {
             threads_.fetch_add(1, std::memory_order_acq_rel);
@@ -49,8 +49,8 @@ public:
             passes_.fetch_add(1, std::memory_order_acq_rel);
             if (!ok) failures_.fetch_add(1, std::memory_order_acq_rel);
             completed_.store(target, std::memory_order_release);
-            running_.store(false, std::memory_order_release);
-            if (requested_.load(std::memory_order_acquire) == target) return;
+            running_.store(false, std::memory_order_seq_cst);
+            if (requested_.load(std::memory_order_seq_cst) == target) return;
             bool expected = false; // newer request: reclaim unless its requester already did
             if (!running_.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) return;
         }
